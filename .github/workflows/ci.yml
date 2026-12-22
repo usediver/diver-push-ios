@@ -6,12 +6,18 @@ on:
   pull_request:
 
 jobs:
-  # Foundation only, so Linux proves it; a macOS runner would cost ten
-  # times as much to run the same tests.
+  # Foundation only, so Linux proves it: the tests run in the swift:6.0-noble
+  # image. Through docker run rather than a job container, which only Linux
+  # runners have, so the same steps run on the self-hosted Mac (Docker
+  # Desktop) and on GitHub's runners.
   test:
-    runs-on: ubuntu-latest
-    container: swift:6.0-noble
+    # The self-hosted runner, unless the CI_RUNNER variable names another. A
+    # pull request from a fork runs on GitHub's runner instead: this
+    # repository is public, and a stranger's code must not run on our machine.
+    runs-on: ${{ fromJSON(github.event.pull_request.head.repo.fork && '["ubuntu-latest"]' || vars.CI_RUNNER || '["self-hosted"]') }}
     steps:
       - uses: actions/checkout@v4
-      - run: swift build
-      - run: swift test
+      - name: Build and test on Linux
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w swift:6.0-noble \
+            sh -c 'swift build && swift test'
